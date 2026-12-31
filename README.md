@@ -4,10 +4,14 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/AfrizalSek/best-curling-game-20261228-2125/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/AfrizalSek/best-curling-game-20261228-2125/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
-A complete curling game under the northern lights: a pseudo-3D sheet narrowing to a
-big red-and-blue house, granite stones with real curl, sweepers who change the shot,
-and a skip AI that plans takeouts, guards and freezes by simulating the physics
-before it throws. Built for the make.fun bounty
+A complete curling game under the northern lights — sweep the draw home: a
+pseudo-3D sheet narrowing to a big red-and-blue house under a green aurora
+curtain, granite stones with real curl, lunge-pose sweepers who change the
+shot, a live 30-second shot clock, and a skip AI that plans takeouts, guards
+and freezes by simulating the physics before it throws. Every shot opens on a
+quantified decision moment — numbered banner (`SHOT 14/16 · DRAW TO BUTTON ·
+0.4m TO PIN`), giant END/score chips, dominant power gauge and a 4-item shot
+checklist (aim / power / curl / sweep). Built for the make.fun bounty
 [best-curling-game-20261228-2125](https://make.fun/bounty/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125).
 Plays offline in a desktop browser from static files — no library, no network.
 
@@ -20,7 +24,10 @@ Plays offline in a desktop browser from static files — no library, no network.
 - **Curl** — Q/E or the dial sets the handle, −2…+2. Curl bites late, as the
   stone slows, just like real granite.
 - **Throw** — hold SPACE / mouse / the POWER button to charge, release to deliver.
-  54% is draw weight to the button; 86% is a firm takeout.
+  54% is draw weight to the button; 86% is a firm takeout. A 30-second shot
+  clock runs on every call: let it expire and the currently called shot throws
+  itself. The checklist ticks aim, power, curl and sweep readiness as you set
+  them; while the CPU thinks, its called line is drawn on the ice.
 - **Sweep** — tap SPACE, click, or hammer the SWEEP button while your stone
   slides: hard sweeping cuts friction up to 38% and straightens the line, so you
   can drag a dying draw into the house or hold it off a guard.
@@ -42,9 +49,11 @@ Plays offline in a desktop browser from static files — no library, no network.
   through the real physics simulator and blurs the winner by its skill rating
 - **Physics**: ice friction, late-biting curl, sweeping that trades distance
   against line, near-elastic stone collisions (takeouts roll out), hog-line rule
-- **Presentation**: aurora arena, crowd stands, ad boards, brush trails, stone
-  shadows, counting-stone rings, quantified decision banner on every shot
-  (`SHOT 14/16 · DRAW TO BUTTON · 0.4m TO PIN`)
+- **Presentation**: aurora curtain with light rays reflected in the ice, crowd
+  stands, floodlights, ad boards, brush trails, stone shadows, counting-stone
+  rings, shot-stone tag (`CPU SHOT · 0.4m`), eased phase transitions, and a
+  quantified decision banner with shot clock on every shot
+  (`SHOT 14/16 · DRAW TO BUTTON · 0.4m TO PIN · ⏱ 0:27`)
 - **Sound**: WebAudio synth only — sliding granite, stone clack scaled by
   impact, broom swish, crowd cheer; M to mute
 - **Portrait + landscape + touch** from the first version; responsive canvas

@@ -28,11 +28,13 @@ const state = {
   aimX: -0.65, power: 54, curl: 1, shotType: 'draw',
   sweepHeat: 0, activeId: -1, activeTeam: 'you', touched: false,
   decision: 'SHOT 14/16 · DRAW TO BUTTON · 0.4m TO PIN',
+  phaseT: 1, shotClock: 27, aiAim: null, // eased phase entrances + live 30 s shot clock
   overlayTitle: '', overlaySub: '', continueLabel: 'CONTINUE ▶',
   practice: { stoneNo: 1, points: 0 }, zoom: 1, shake: 0, muted: false,
 };
 let layout = computeLayout(innerWidth, innerHeight, state);
 let aiTimer = 0, aiChoice = null, settleTimer = 0, chargeDir = 1, sweepHeld = false, trailTimer = 0;
+let lastPhase = state.phase;
 
 function setDecision(text) {
   state.decision = text;
@@ -62,13 +64,16 @@ function place(team, x, y, trailFrom) {
 function setupCover() {
   state.stones = [];
   place('cpu', 0.28, 38.28);            // shot stone, 0.40 m from the button
-  place('you', -0.48, 38.78, -1.15);    // your counter, brush trail curving in
-  place('cpu', -0.85, 37.35);
-  place('you', 1.18, 38.62);
-  place('cpu', 0.95, 36.85);
+  place('you', -0.75, 38.95, -1.15);    // your counter, brush trail curving in
+  place('cpu', -1.05, 37.15);
+  place('you', 1.30, 38.75);
+  place('cpu', 1.05, 36.70);
   place('you', -0.92, 34.35);           // corner guard, draw line stays open
   place('cpu', 0.82, 35.25);
+  place('you', 1.45, 37.05);            // wide counter, house reads crowded
+  place('cpu', -1.35, 39.00);           // back-house yellow, still not counting
   place('you', 0, 0.6);                 // your stone on the hack, ready
+  state.shotClock = 27; state.aiAim = null;
   state.end = 7; state.score = { you: 6, cpu: 5 };
   state.endScores = { you: [2, 0, 1, 0, 2, 1], cpu: [0, 2, 0, 2, 0, 1] };
   state.hammer = 'you'; state.shotIndex = 13;
@@ -121,6 +126,8 @@ function playerCall() {
 function setupTurn() {
   state.sweepHeat = 0;
   state.activeId = -1;
+  state.shotClock = 30; // every shot is called against the clock
+  state.aiAim = null;
   if (state.mode === 'practice') {
     state.phase = 'aim';
     applyShotType('draw');
@@ -133,7 +140,8 @@ function setupTurn() {
   } else {
     state.phase = 'aiThink';
     aiChoice = chooseShot(state, rng);
-    aiTimer = 1.15;
+    aiTimer = 1.05;
+    state.aiAim = aiChoice; // renderer draws the called line while CPU winds up
     state.shotType = aiChoice.type;
     setDecision(aiChoice.why);
   }
@@ -147,6 +155,7 @@ function deliver(team, aimX, power, curl) {
   state.activeTeam = team;
   state.touched = false;
   state.sweepHeat = 0;
+  state.aiAim = null;
   state.phase = 'slide';
   trailTimer = 0;
   sound.ensure();
@@ -181,13 +190,15 @@ function finishEnd() {
   const tied = state.score.you === state.score.cpu;
   if (state.end >= 10 && !tied) return finishMatch();
   state.phase = 'endScore';
+  const endName = state.end > 10 ? 'EXTRA END' : `END ${state.end}`;
   state.overlayTitle = r.team
-    ? `END ${state.end} COMPLETE — ${r.team === 'you' ? 'YOU SCORE' : 'CPU SCORES'} ${r.points}`
-    : `END ${state.end} BLANKED — NO SCORE`;
+    ? `${endName} COMPLETE — ${r.team === 'you' ? 'YOU SCORE' : 'CPU SCORES'} ${r.points}`
+    : `${endName} BLANKED — NO SCORE`;
   state.overlaySub = tied && state.end >= 10
     ? `Tied ${state.score.you}—${state.score.cpu}: EXTRA END decides it!`
     : `YOU ${state.score.you} — ${state.score.cpu} CPU · 🔨 hammer: ${state.hammer === 'you' ? 'YOU' : 'CPU'} next end`;
-  state.continueLabel = `▶ END ${state.end + 1}`;
+  // Never an impossible END 11/10: the decider is labelled EXTRA END.
+  state.continueLabel = state.end >= 10 ? '▶ EXTRA END' : `▶ END ${state.end + 1}`;
   setDecision(state.overlayTitle);
 }
 
@@ -335,9 +346,26 @@ attachInput(canvas, {
 });
 
 function update(dt) {
-  state.time += dt;
+  // Phase age drives eased entrances in the renderer (banner, AI wind-up).
+  if (state.phase !== lastPhase) { state.phaseT = 0; lastPhase = state.phase; }
+  else state.phaseT += dt;
+  if (!state.frozen) state.time += dt; // frozen screenshot scenes stay deterministic
   state.shake = Math.max(0, state.shake - dt * 14);
   if (state.frozen) return;
+
+  // Live shot clock: menu demo loops it, a real turn expiring throws the
+  // currently called shot — the timer on the banner is never decoration.
+  if (['menu', 'aim', 'charge', 'aiThink'].includes(state.phase)) {
+    state.shotClock -= dt;
+    if (state.shotClock <= 0) {
+      if (state.phase === 'menu') state.shotClock = 30;
+      else if (state.phase === 'charge') releaseCharge();
+      else if (state.phase === 'aim') {
+        deliver('you', state.aimX, state.power, state.curl);
+        setDecision(`CLOCK! SHOT ${state.shotIndex + 1}/16 AWAY AT ${state.power.toFixed(0)}% · TAP SPACE TO SWEEP`);
+      }
+    }
+  }
 
   if (state.phase === 'charge') {
     state.power += chargeDir * dt * 58;
@@ -377,7 +405,7 @@ function update(dt) {
     if (!anyMoving(state.stones)) {
       sound.setSlide(0);
       settleTimer += dt;
-      if (settleTimer > 0.65) {
+      if (settleTimer > 0.4) { // short eased beat, then the next call — no freeze
         settleTimer = 0;
         applyHogRule(state.stones, state.activeId, state.touched);
         nextShot();
@@ -401,6 +429,8 @@ addEventListener('resize', resize);
 function setupShotScene() {
   setupCover();
   state.frozen = true;
+  state.time = 2.4; // fixed aurora/pulse phase for reproducible screenshots
+  state.phaseT = 1;
   if (shotScene === 'start') {
     state.phase = 'menu';
   } else if (shotScene === 'play') {
@@ -413,7 +443,7 @@ function setupShotScene() {
     setDecision('SHOT 14/16 · SWEEP! 22.7 km/h · 5.0m TO HOG LINE');
   } else if (shotScene === 'house') {
     state.phase = 'still';
-    state.zoom = 1.5;
+    state.zoom = 1.32;
     state.stones = [];
     place('you', 0.18, 38.22, -0.9);    // shot stone, 0.28 m from the pin
     place('you', -0.52, 38.55);         // second counter — you score 2
@@ -431,6 +461,7 @@ function setupShotScene() {
     state.tourneyRound = 3;
     setDecision('TOURNAMENT · NEXT: MIDNIGHT SWEEPERS · SKILL 62');
   }
+  state.phaseT = 1; lastPhase = state.phase; // settled entrances in stills
   resize();
 }
 
